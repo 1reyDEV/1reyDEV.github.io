@@ -4237,6 +4237,7 @@ void main() {
   void main() {
     vec3 N = normalize(vNormal);
     vec3 V = normalize(vViewPosition);
+    if (dot(N, V) < 0.0) N = -N;
 
     // Key light from the upper right, fill from the lower left.
     vec3 L1 = normalize(vec3(1.0, 1.2, 1.5));
@@ -4246,9 +4247,9 @@ void main() {
 
     vec3 H = normalize(L1 + V);
     float spec = pow(max(dot(N, H), 0.0), 32.0) * 0.6;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 0.65);
 
-    float lum = clamp(diff1 + diff2 + spec + fresnel * 0.25, 0.0, 1.0);
+    float lum = clamp(0.06 + (diff1 + diff2) * 0.11 + spec * 0.5 + fresnel * 1.25, 0.0, 1.0);
     // Depth across the object itself: the unit bounding sphere means every
     // fragment sits between the camera and one radius either side of the centre,
     // so the range travels with the camera instead of being a fixed distance.
@@ -4325,13 +4326,13 @@ void main() {
     // The surface render is generous with light, so the glyph choice is exposed
     // down before it is quantised: without this the near side saturates at the
     // densest glyphs and the form is lost in a bright blob.
-    float exposed = pow(clamp(lum, 0.0, 1.0), 1.9) * 0.9;
+    float exposed = clamp(pow(clamp(lum, 0.0, 1.0), 0.42) * 1.12 + (hash12(cellIndex) - 0.5) * 0.20, 0.0, 1.0);
     float charIdx = floor(clamp(exposed * (TOTAL_GLYPHS - 0.001), 1.0, TOTAL_GLYPHS - 1.0));
     vec2 cellUv = fract(pixelCoord / cellSize);
     float glyph = texture2D(tAscii, vec2((charIdx + cellUv.x) / TOTAL_GLYPHS, cellUv.y)).r;
 
     vec3 glyphCol = knotColor(lum, depth, curvature);
-    glyphCol += glyphCol * 0.06 * (1.0 - depth);
+    glyphCol += glyphCol * 0.30 * (1.0 - depth);
     float glyphAlpha = glyph * mask;
 
     // The plain 3D reading: per pixel, not per cell, so its silhouette keeps its
@@ -4339,6 +4340,7 @@ void main() {
     vec3 solidCol =
       knotColor(smoothSample.r, smoothSample.g, smoothSample.b) +
       vec3(0.22) * pow(clamp(smoothSample.r, 0.0, 1.0), 3.0);
+    solidCol += glyph * smoothSample.a * knotColor(max(smoothSample.r, 0.55), smoothSample.g, smoothSample.b) * 0.20;
     float solidAlpha = smoothSample.a;
 
     bool solid = uSolid > 0.5;
